@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '$lib/utils/markdown';
 	import { MdSvelte } from '@jazzymcjazz/mdsvelte';
 	import { renderers } from '$lib/components/typography';
 	import { Textarea } from '$lib/components/ui/textarea';

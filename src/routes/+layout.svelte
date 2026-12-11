@@ -1,16 +1,11 @@
 <script lang="ts">
 	import '../app.pcss';
-	import { MdProcessor } from '@jazzymcjazz/mdsvelte';
-	import remarkGfm from 'remark-gfm';
-
-	MdProcessor.setGlobalPlugins({ remarkPlugins: [remarkGfm] });
-
+	import '../themes.css';
 	import { ModeWatcher, mode } from 'mode-watcher';
 	import { Toaster } from '$lib/components/ui/sonner';
 	import Command from './Command.svelte';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
-	import CrashScreensaver from '$lib/components/CrashScreensaver.svelte';
 	import { screensaverActive as screensaverActiveStore } from '$lib/stores/desktop';
 	import { screensaver } from '$lib/stores/app';
 	import { page } from '$app/state';
@@ -77,6 +72,7 @@
 	let innerWidth = $state(0);
 	let innerHeight = $state(0);
 	let canHover = $state(false);
+	let prefersReducedMotion = $state(false);
 	let contentScroller: HTMLElement | null = $state(null);
 
 	function handleShellWheel(event: WheelEvent) {
@@ -92,105 +88,92 @@
 		precision: 0.5
 	});
 
-	let innerRadius = Tween.of(
-		() => (browser && page.url.pathname !== '/' ? window?.innerWidth : 200),
-		{
-			duration: 300,
-			easing: cubicOut
-		}
-	);
-	let outerRadius = Tween.of(
-		() => (browser && page.url.pathname !== '/' ? window?.innerWidth : 300),
-		{
-			duration: 300,
-			easing: cubicOut
-		}
-	);
-	function changeRadius(inner: number = 300, outer?: number, duration = 1000) {
-		innerRadius.set(inner, { duration });
-		outerRadius.set(outer || inner * 2, { duration });
-	}
-	// mask
-	const maskWidth = Tween.of(() => 300, {
+	const maskScale = Tween.of(() => 1, {
 		duration: 300,
 		easing: cubicOut
 	});
-	const maskHeight = Tween.of(() => 200, {
-		duration: 300,
-		easing: cubicOut
-	});
-	function setMaskSize(x: number = 300, y?: number, duration = 1000) {
-		maskWidth.set(x, { duration });
-		maskHeight.set(y || x, { duration });
+
+	let isMaskedPage = $derived(
+		page.url.pathname === '/' || page.url.pathname === '/settings' || page.url.pathname === '/about'
+	);
+
+	function setMaskScale(scale = 1, duration = 600) {
+		maskScale.set(scale, { duration });
 	}
 
 	let timeout: ReturnType<typeof setTimeout> | undefined = undefined;
 	function handleMouseMove(event?: MouseEvent & { timeout?: number; duration?: number }) {
-		if (!canHover) return;
+		if (!canHover || prefersReducedMotion) return;
 		clearTimeout(timeout);
-		const largestEdge = Math.max(innerWidth, innerHeight);
 		switch (page.url.pathname) {
 			case '/':
 				if (event) {
 					// focus on cursor
-					const size = event?.buttons ? 50 : 100;
-					setMaskSize(size, size, event.duration);
-					changeRadius(size, size * 2, event.duration);
+					const scale = event?.buttons ? 0.35 : 0.55;
+					setMaskScale(scale, event.duration ?? 300);
 
 					timeout = setTimeout(() => {
 						// reset after inactivity
-						setMaskSize(300, 200);
-						changeRadius(300, 500);
+						setMaskScale(1, 1000);
 						cursor.set({ x: innerWidth / 2, y: innerHeight / 3 }, { soft: true });
 					}, event.timeout || 1200);
 					cursor.set({ x: event.clientX, y: event.clientY - 100 });
 				} else {
 					cursor.set({ x: innerWidth / 2, y: innerHeight / 3 });
-					setMaskSize(300, 200);
-					changeRadius(300, 500);
+					setMaskScale(1, 600);
 				}
 
 				break;
 			case '/settings':
 				// focus on top area
 				cursor.set({ x: innerWidth / 1.8, y: innerHeight / 2.25 });
-				setMaskSize(200, 100);
-				changeRadius(750, 1000);
+				setMaskScale(1.6, 600);
 				break;
 			case '/about':
 				// focus on the top left area
 				cursor.set({ x: innerWidth / 3, y: innerHeight / 2.5 });
-				setMaskSize(200, 400);
-				changeRadius(250, 550);
+				setMaskScale(1.1, 600);
 				break;
 			default:
 				// full page content, no masking
 				cursor.set({ x: innerWidth / 2, y: innerHeight / 2 });
-				setMaskSize(300, 200);
-				changeRadius(largestEdge, largestEdge + 200);
 				break;
 		}
 	}
 
 	onMount(() => {
+		if ('serviceWorker' in navigator) {
+			navigator.serviceWorker
+				.getRegistrations()
+				.then((registrations) => {
+					for (const registration of registrations) {
+						void registration.unregister();
+					}
+				})
+				.catch(() => undefined);
+		}
+
 		canHover = window.matchMedia('(hover: hover)').matches;
+		prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 		cursor.set({ x: innerWidth / 2, y: innerHeight / 2 });
 		if (page.url.pathname === '/') {
 			cursor.set({ x: innerWidth / 2, y: innerHeight / 3 }); // initial positioning around hero window
 		} else if (browser) {
 			cursor.set({ x: innerWidth / 2, y: innerHeight / 2 });
-			changeRadius(innerWidth * 4, innerWidth * 4, 0);
 		}
 		handleMouseMove();
-		if (canHover) {
-			setTimeout(() => {
+		let listenerTimer: ReturnType<typeof setTimeout> | undefined;
+		if (canHover && !prefersReducedMotion) {
+			listenerTimer = setTimeout(() => {
 				// wait a bit before following cursor after page is loaded
-				document.addEventListener('mousemove', handleMouseMove);
-				document.addEventListener('dragover', handleMouseMove);
+				document.addEventListener('mousemove', handleMouseMove, { passive: true });
+				document.addEventListener('dragover', handleMouseMove, { passive: true });
 			}, 1000);
 		}
 
 		return () => {
+			if (listenerTimer) clearTimeout(listenerTimer);
+			clearTimeout(timeout);
 			document.removeEventListener('mousemove', handleMouseMove);
 			document.removeEventListener('dragover', handleMouseMove);
 		};
@@ -338,9 +321,6 @@
 </script>
 
 <svelte:head>
-	<style>
-		@import '/themes.css';
-	</style>
 	<title>{pageTitle}{PAGE_TITLE_SUFFIX}</title>
 
 	<!-- Open Graph / Facebook -->
@@ -371,7 +351,9 @@
 	<Command pages={allPages} />
 
 	{#if $screensaverActiveStore && $screensaver === 'crash'}
-		<CrashScreensaver />
+		{#await import('$lib/components/CrashScreensaver.svelte') then { default: CrashScreensaver }}
+			<CrashScreensaver />
+		{/await}
 	{/if}
 
 	<div class="flex h-dvh w-full flex-col overflow-hidden" onwheel={handleShellWheel}>
@@ -392,18 +374,22 @@
 			)}
 			style={bgStyle}
 		>
-			{#if canHover}
-				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+			{#if canHover && !prefersReducedMotion}
 				<div
-					role="region"
-					onmousedown={() => setMaskSize(50)}
-					onmouseup={() => setMaskSize(100)}
-					class="pointer-events-none absolute inset-0 top-20 transition-[background-position] duration-100"
-					style="--tw-bg-opacity: 0.8; background-image: radial-gradient({maskWidth.current}px {maskHeight.current}px at var(--x) var(--y), transparent 0%, transparent {innerRadius.current}px, rgba({isLightMode
-						? '255, 255, 255'
-						: '0, 0, 0'}, var(--tw-bg-opacity)) {outerRadius.current}px); --x: {cursor.current
-						.x}px; --y: {cursor.current.y}px;"
-				></div>
+					aria-hidden="true"
+					class={cn(
+						'pointer-events-none fixed inset-0 top-20 overflow-hidden transition-opacity duration-300',
+						isMaskedPage ? 'opacity-100' : 'opacity-0'
+					)}
+				>
+					<div
+						class="h-[400vmax] w-[400vmax] will-change-transform"
+						style="position: absolute; left: -200vmax; top: -200vmax; background-image: radial-gradient(circle 480px at center, transparent 0%, transparent 240px, rgba({isLightMode
+							? '255, 255, 255'
+							: '0, 0, 0'}, 0.8) 480px); transform: translate3d({cursor.current.x}px, {cursor
+							.current.y}px, 0) scale({maskScale.current});"
+					></div>
+				</div>
 			{/if}
 			<Tooltip.Provider>
 				{@render children?.()}

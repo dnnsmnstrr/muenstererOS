@@ -109,7 +109,6 @@
 		toggleFullscreen
 	} from '$lib/utils/index';
 	import { toast } from 'svelte-sonner';
-	import confetti from 'canvas-confetti';
 	import List from '$lib/components/typography/List.svelte';
 	import Kbd from '$lib/components/typography/Kbd.svelte';
 	import { page } from '$app/state';
@@ -118,8 +117,6 @@
 	import * as env from '$env/static/public';
 	import { unlockAchievement } from '$lib/stores/achievements';
 	import { CHEAT_CODES, triggerCheatAnimation, findCheatCode } from '$lib/utils/cheatcodes';
-	import docsearch from '@docsearch/js';
-	import '@docsearch/css';
 	import type { BookmarkItem } from './Menu.svelte';
 	import {
 		resetDesktopFiles,
@@ -232,11 +229,7 @@
 			return;
 		}
 
-		if (
-			$isCommandActive &&
-			(e.metaKey || e.ctrlKey) &&
-			(e.key.toLowerCase() === 'c')
-		) {
+		if ($isCommandActive && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'c') {
 			const href = selectedCommandHref();
 			if (href) {
 				e.preventDefault();
@@ -346,6 +339,18 @@
 				input.focus();
 			}
 		}
+		if (
+			e.key === '/' &&
+			noFocusedElement &&
+			!$isCommandActive &&
+			!e.metaKey &&
+			!e.ctrlKey &&
+			!e.altKey
+		) {
+			e.preventDefault();
+			void handleDocsearch();
+			return;
+		}
 		if (e.key === 'Escape' && document.activeElement instanceof HTMLInputElement) {
 			const inputElement = document.activeElement as HTMLInputElement;
 			if (inputElement.value === '') {
@@ -355,48 +360,71 @@
 		lastKey = e.key;
 	}
 
-	function initDocsearch() {
+	let docsearchInitPromise: Promise<boolean> | null = null;
+
+	function initDocsearch(): Promise<boolean> {
+		if (docsearchInitPromise) return docsearchInitPromise;
+
 		const appId = (env as any).PUBLIC_ALGOLIA_APP_ID;
 		const apiKey = (env as any).PUBLIC_ALGOLIA_API_KEY;
 
 		if (!appId || !apiKey) {
 			debugLog('Algolia credentials not found, skipping DocSearch initialization');
-			return;
+			return Promise.resolve(false);
 		}
 
-		docsearch({
-			container: '#docsearch',
-			appId,
-			apiKey,
-			indexName: 'dnnsmnstrr-gitlab',
-			placeholder: i18n.t('command.search_zettelkasten') === 'command.search_zettelkasten' ? 'Search...' : i18n.t('command.search_zettelkasten'),
-			insights: true,
-			navigator: {
-				// https://www.algolia.com/doc/ui-libraries/autocomplete/core-concepts/keyboard-navigation/
-				navigate({ itemUrl, item, ...rest}) {
-					if (itemUrl.includes('zettelkasten')) {
-						const slug = itemUrl.split('/').pop()?.replace('.md', '').replace('#', '');
-						console.log('slug:', item, rest);
-						if (item.hierarchy.lvl1) {
-							goto(`/notes/${item.hierarchy.lvl1.toLowerCase().replaceAll(' ', '') || slug}${item.hierarchy.lvl2 ? `#${item.hierarchy.lvl2.toLowerCase().replace(/\s+/g, '-')}` : ''}`);
-							return;
-						}
-					} else {
-						const windowReference = window.open(itemUrl, '_blank', 'noopener');
-						if (windowReference) {
-							windowReference.focus();
+		docsearchInitPromise = (async () => {
+			try {
+				const [{ default: docsearch }] = await Promise.all([
+					import('@docsearch/js'),
+					import('@docsearch/css/dist/style.css')
+				]);
+				docsearch({
+					container: '#docsearch',
+					appId,
+					apiKey,
+					indexName: 'dnnsmnstrr-gitlab',
+					placeholder:
+						i18n.t('command.search_zettelkasten') === 'command.search_zettelkasten'
+							? 'Search...'
+							: i18n.t('command.search_zettelkasten'),
+					insights: true,
+					navigator: {
+						// https://www.algolia.com/doc/ui-libraries/autocomplete/core-concepts/keyboard-navigation/
+						navigate({ itemUrl, item, ...rest }) {
+							if (itemUrl.includes('zettelkasten')) {
+								const slug = itemUrl.split('/').pop()?.replace('.md', '').replace('#', '');
+								console.log('slug:', item, rest);
+								if (item.hierarchy.lvl1) {
+									goto(
+										`/notes/${item.hierarchy.lvl1.toLowerCase().replaceAll(' ', '') || slug}${item.hierarchy.lvl2 ? `#${item.hierarchy.lvl2.toLowerCase().replace(/\s+/g, '-')}` : ''}`
+									);
+									return;
+								}
+							} else {
+								const windowReference = window.open(itemUrl, '_blank', 'noopener');
+								if (windowReference) {
+									windowReference.focus();
+								}
+							}
+						},
+						navigateNewTab({ itemUrl }) {
+							window.location.assign(itemUrl); // switched this from the default navigate function
 						}
 					}
-				},
-				navigateNewTab({ itemUrl }) {
-					window.location.assign(itemUrl); // switched this from the default navigate function
-				}
+				});
+				return true;
+			} catch (error) {
+				docsearchInitPromise = null;
+				debugLog('Failed to load DocSearch', error);
+				return false;
 			}
-		});
+		})();
+
+		return docsearchInitPromise;
 	}
 	onMount(() => {
 		document.addEventListener('keydown', handleKeydown);
-		initDocsearch();
 
 		if (browser) {
 			hasGithubToken = !!localStorage.getItem('github_admin_token');
@@ -494,12 +522,17 @@
 		$isCommandActive = false;
 	}
 
-	function handleDocsearch() {
+	async function handleDocsearch() {
 		try {
-			debugLog('Intializing Algolia DocSearch...');
+			debugLog('Initializing Algolia DocSearch...');
+			const ready = await initDocsearch();
+			if (!ready) {
+				$isCommandActive = false;
+				return;
+			}
 			const docSearchButton = document.querySelector(
 				'.DocSearch.DocSearch-Button'
-			) as HTMLButtonElement;
+			) as HTMLButtonElement | null;
 			if (docSearchButton && docSearchButton.click) {
 				docSearchButton.click();
 			}
@@ -584,7 +617,8 @@
 			noteSearchResults = pages.map((result) => {
 				const section = result.sub_results?.[0];
 				return {
-					title: section?.title || result.meta?.title || noteHref(result.url).split('/').pop() || '',
+					title:
+						section?.title || result.meta?.title || noteHref(result.url).split('/').pop() || '',
 					description: section?.plain_excerpt || result.plain_excerpt,
 					href: noteHref(section?.url || result.url)
 				};
@@ -659,9 +693,7 @@
 					'design.title'
 				),
 				...pages
-					.filter(
-						(page) => !['/', '/about', '/achievements', '/design'].includes(page.href || '')
-					)
+					.filter((page) => !['/', '/about', '/achievements', '/design'].includes(page.href || ''))
 					.map((p) => enrichLink(p)),
 				enrichLink(
 					{
@@ -822,7 +854,7 @@
 						keywords: ['party', 'celebrate'],
 						icon: PartyPopper,
 						action: () => {
-							confetti();
+							void import('canvas-confetti').then((m) => m.default());
 						}
 					},
 					'command.confetti'
