@@ -1,5 +1,3 @@
-import confetti from 'canvas-confetti';
-
 export type CheatCodeAnimation = 'stars' | 'money';
 
 export interface CheatCode {
@@ -58,7 +56,13 @@ export const CHEAT_CODES: CheatCode[] = [
 	}
 ];
 
-export function triggerStars() {
+async function loadConfetti() {
+	const { default: confetti } = await import('canvas-confetti');
+	return confetti;
+}
+
+export async function triggerStars() {
+	const confetti = await loadConfetti();
 	const defaults = {
 		spread: 360,
 		ticks: 50,
@@ -91,7 +95,8 @@ export function triggerStars() {
 	setTimeout(shoot, 600);
 }
 
-export function triggerMoney() {
+export async function triggerMoney() {
+	const confetti = await loadConfetti();
 	confetti({
 		spread: 180,
 		angle: 270,

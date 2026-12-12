@@ -25,18 +25,21 @@
 
 	// derive status translation and render badge only when available
 	const statusKey = campaign ? `${campaign.translationKey}.status` : '';
-	let statusText = '';
+	let statusText = $state('');
 
 	// use effect: update statusText on mount and when i18n (store) changes
 	onMount(() => {
 		const update = () => {
-			statusText = campaign && (statusKey !== i18n.t(statusKey)) ? i18n.t(`${campaign.translationKey}.status`) : '';
+			statusText =
+				campaign && statusKey !== i18n.t(statusKey)
+					? i18n.t(`${campaign.translationKey}.status`)
+					: '';
 		};
 
 		update();
 
 		// if i18n is a store, subscribe to changes
-		const unsub = typeof (i18n.subscribe) === 'function' ? i18n.subscribe(update) : undefined;
+		const unsub = typeof i18n.subscribe === 'function' ? i18n.subscribe(update) : undefined;
 
 		return () => unsub && unsub();
 	});
@@ -55,7 +58,7 @@
 </script>
 
 {#if isVisible && campaign}
-	<aside class="announcement-banner mx-6 mb-2 sm:mx-16" aria-label={copy('aria_label')}>
+	<aside class="announcement-banner" aria-label={copy('aria_label')}>
 		<div class="flex min-w-0 items-center gap-3 sm:gap-4">
 			{#if campaign.iconHref}
 				<a
@@ -65,11 +68,11 @@
 					rel="noreferrer"
 					aria-label={copyOr('icon_label', copy('title'))}
 				>
-					<img src={campaign.iconSrc} alt="" />
+					<img src={campaign.iconSrc} alt="" width="36" height="36" decoding="async" />
 				</a>
 			{:else}
 				<div class="campaign-icon" aria-hidden="true">
-					<img src={campaign.iconSrc} alt="" />
+					<img src={campaign.iconSrc} alt="" width="36" height="36" decoding="async" />
 				</div>
 			{/if}
 
@@ -94,7 +97,12 @@
 				<span class="hidden sm:inline">{copy('cta')}</span>
 				<ArrowUpRight class="size-4" strokeWidth={2} />
 			</a>
-			<button type="button" class="dismiss-button" onclick={dismiss} aria-label={copy('dismiss') || i18n.t('announcement.dismiss')}>
+			<button
+				type="button"
+				class="dismiss-button"
+				onclick={dismiss}
+				aria-label={copy('dismiss') || i18n.t('announcement.dismiss')}
+			>
 				<X class="size-4" strokeWidth={1.75} />
 			</button>
 		</div>
@@ -103,8 +111,11 @@
 
 <style>
 	.announcement-banner {
-		position: relative;
-		z-index: 10;
+		position: fixed;
+		top: 5.25rem;
+		left: 1.5rem;
+		right: 1.5rem;
+		z-index: 40;
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
@@ -119,6 +130,13 @@
 			0 10px 30px hsl(var(--foreground) / 0.06);
 		backdrop-filter: blur(14px);
 		animation: announcement-in 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	@media (min-width: 640px) {
+		.announcement-banner {
+			left: 4rem;
+			right: 4rem;
+		}
 	}
 
 	.announcement-banner::before {

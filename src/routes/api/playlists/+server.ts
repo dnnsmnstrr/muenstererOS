@@ -14,6 +14,10 @@ function getMostRecentSeasonPlaylist(playlists: any[]) {
 	);
 }
 
+const CACHE_HEADERS = {
+	'Cache-Control': 'public, max-age=60, s-maxage=900, stale-while-revalidate=3600'
+};
+
 export async function GET({ url, fetch }) {
 	const type = url.searchParams.get('type');
 	const search = url.searchParams.get('search')?.toLowerCase();
@@ -28,7 +32,7 @@ export async function GET({ url, fetch }) {
 	let filtered = data.playlists || [];
 
 	if (current) {
-		return json(getMostRecentSeasonPlaylist(filtered));
+		return json(getMostRecentSeasonPlaylist(filtered), { headers: CACHE_HEADERS });
 	}
 
 	if (type) {
@@ -39,5 +43,5 @@ export async function GET({ url, fetch }) {
 		filtered = searchData(filtered, search, ['title', 'description', 'emoji', 'season', 'year']);
 	}
 
-	return json(filtered);
+	return json(filtered, { headers: CACHE_HEADERS });
 }

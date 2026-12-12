@@ -1,4 +1,4 @@
-import stylesheet from '../../../../static/themes.css?raw';
+import stylesheet from '../../../themes.css?raw';
 
 export type ThemeTokens = Record<string, string>;
 export type PreviewTheme = {

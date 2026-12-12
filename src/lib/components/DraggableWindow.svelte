@@ -184,7 +184,7 @@
 			return;
 		}
 		const minimizeButton = target.closest('[data-window-action="minimize"]');
-		console.log(minimizeButton, maximizeButton)
+		console.log(minimizeButton, maximizeButton);
 		if (minimizeButton) {
 			isMaximized = false;
 			toggleMaximize();
@@ -197,6 +197,8 @@
 		if ($screensaverActive && $screensaver !== 'crash') {
 			screensaverActive.set(false);
 		}
+
+		if (!initialized) return;
 
 		isDraggingWindow = true;
 		dragStartX = e.clientX;
@@ -462,43 +464,45 @@
 	}
 </script>
 
-<div class="relative block" style="width:{width}px; height:{height}px;">
-	{#if width && height}
-		<div
-			transition:fade
-			class="absolute z-30 block"
-			style="left:{DraggableX}px; top:{DraggableY}px; width:{DraggableWidth}px; height:{DraggableHeight}px; user-select: none; touch-action: none;"
-		>
-			<Card.Root class="mb-0 block h-full w-full">
-				<div
-					class="absolute left-0 top-0 block h-10 w-full select-none"
-					role="application"
-					class:cursor-grab={!isDraggingWindow}
-					class:cursor-grabbing={isDraggingWindow}
-					onpointerdown={handleWindowPointerDown}
-					onpointermove={handleWindowPointerMove}
-					onpointerup={handleWindowPointerUp}
-					onpointercancel={handleWindowPointerUp}
-					ondblclick={recenter}
-				>
-					<WindowButtons {isMaximized} />
-				</div>
-				<div class={cn('flex h-full items-center justify-center', className)}>
-					{@render children?.()}
-				</div>
-				<div
-					class="absolute bottom-0 right-0 hidden h-8 w-8 cursor-nwse-resize select-none md:block"
-					onpointerdown={handleResizePointerDown}
-					onpointermove={handleResizePointerMove}
-					onpointerup={handleResizePointerUp}
-					onpointercancel={handleResizePointerUp}
-					role="button"
-					tabindex="-1"
-					aria-label={i18n.t('window.resize')}
-				></div>
-			</Card.Root>
-		</div>
-	{/if}
+<div
+	class="relative block h-full w-full"
+	style={width && height ? `width:${width}px; height:${height}px;` : undefined}
+>
+	<div
+		class={cn('absolute z-30 block', !initialized && 'w-[200px] sm:w-[400px]')}
+		style={initialized
+			? `left:${DraggableX}px; top:${DraggableY}px; width:${DraggableWidth}px; height:${DraggableHeight}px; user-select: none; touch-action: none;`
+			: `left: 50%; top: 33.3333%; transform: translate(-50%, -50%); height:${minHeight}px; user-select: none; touch-action: none;`}
+	>
+		<Card.Root class="mb-0 block h-full w-full">
+			<div
+				class="absolute left-0 top-0 block h-10 w-full select-none"
+				role="application"
+				class:cursor-grab={!isDraggingWindow}
+				class:cursor-grabbing={isDraggingWindow}
+				onpointerdown={handleWindowPointerDown}
+				onpointermove={handleWindowPointerMove}
+				onpointerup={handleWindowPointerUp}
+				onpointercancel={handleWindowPointerUp}
+				ondblclick={recenter}
+			>
+				<WindowButtons {isMaximized} />
+			</div>
+			<div class={cn('flex h-full items-center justify-center', className)}>
+				{@render children?.()}
+			</div>
+			<div
+				class="absolute bottom-0 right-0 hidden h-8 w-8 cursor-nwse-resize select-none md:block"
+				onpointerdown={handleResizePointerDown}
+				onpointermove={handleResizePointerMove}
+				onpointerup={handleResizePointerUp}
+				onpointercancel={handleResizePointerUp}
+				role="button"
+				tabindex="-1"
+				aria-label={i18n.t('window.resize')}
+			></div>
+		</Card.Root>
+	</div>
 	{#if $desktopFiles.length > 0}
 		{#each $desktopFiles.filter((f) => !f.hidden) as fileItem (fileItem.id)}
 			<ContextMenu.Root>

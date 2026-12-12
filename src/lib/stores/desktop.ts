@@ -1,29 +1,93 @@
 import { browser } from '$app/environment';
 import { writable } from 'svelte/store';
 import { debugLog } from './app';
-import * as LucideIcons from 'lucide-svelte';
+import {
+	AtSign,
+	BrickWallShield,
+	CalendarClock,
+	Code,
+	Cog,
+	FerrisWheel,
+	File,
+	FileText,
+	FolderOpen,
+	Gavel,
+	History,
+	IdCard,
+	Image,
+	Info,
+	Keyboard,
+	LayoutGrid,
+	List,
+	ListMusic,
+	MapPinned,
+	Music,
+	Network,
+	Send,
+	Settings,
+	Ship,
+	Signpost,
+	Siren,
+	TabletSmartphone,
+	Terminal,
+	Ticket,
+	Trophy,
+	Webhook
+} from 'lucide-svelte';
 
 export const defaultFiles = [
-	{ id: 'projects', name: 'Projects', href: '/projects', icon: LucideIcons.FolderOpen },
+	{ id: 'projects', name: 'Projects', href: '/projects', icon: FolderOpen },
 	{
 		id: 'terminal',
 		name: 'Terminal',
 		href: '/terminal',
-		icon: LucideIcons.Terminal
+		icon: Terminal
 	}
 ];
+
+// Explicit allowlist of icons available for desktop files and page shortcuts
+const DESKTOP_ICONS: Record<string, any> = {
+	AtSign,
+	BrickWallShield,
+	CalendarClock,
+	Code,
+	Cog,
+	FerrisWheel,
+	File,
+	FileText,
+	FolderOpen,
+	Gavel,
+	History,
+	IdCard,
+	Image,
+	Info,
+	Keyboard,
+	LayoutGrid,
+	List,
+	ListMusic,
+	MapPinned,
+	Music,
+	Network,
+	Send,
+	Settings,
+	Ship,
+	Signpost,
+	Siren,
+	TabletSmartphone,
+	Terminal,
+	Ticket,
+	Trophy,
+	Webhook
+};
 
 // Icon registry for serialization
 const iconRegistry = new Map<any, string>();
 const iconNameMap = new Map<string, any>();
 
-// Initialize icon mappings
-Object.entries(LucideIcons).forEach(([name, component]) => {
-	if (typeof component === 'function' || typeof component === 'object') {
-		iconRegistry.set(component, name);
-		iconNameMap.set(name, component);
-	}
-});
+for (const [name, component] of Object.entries(DESKTOP_ICONS)) {
+	iconRegistry.set(component, name);
+	iconNameMap.set(name, component);
+}
 
 // Serialize icon component to name
 export function serializeIcon(icon: any): string | undefined {

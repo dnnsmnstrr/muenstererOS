@@ -31,10 +31,14 @@ export async function GET({ params, url, request, fetch }) {
 		return json({ error: 'Gist not found for name: ' + name }, { status: 404 });
 	}
 
+	const cacheHeaders = refresh
+		? undefined
+		: { 'Cache-Control': 'public, max-age=60, s-maxage=900, stale-while-revalidate=3600' };
+
 	if (!refresh) {
 		const cachedData = gistCache.get(name);
 		if (cachedData) {
-			return json(cachedData);
+			return json(cachedData, { headers: cacheHeaders });
 		}
 	}
 
@@ -66,7 +70,7 @@ export async function GET({ params, url, request, fetch }) {
 		// Update cache
 		gistCache.set(name, responseData, CACHE_TTL);
 
-		return json(responseData);
+		return json(responseData, { headers: cacheHeaders });
 	} catch (err: any) {
 		console.error('Gist fetch error:', err);
 		return json({ error: 'Failed to fetch gist data' }, { status: 500 });

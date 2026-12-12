@@ -22,7 +22,15 @@
 
 <Card.Header class="h-card mt-4 flex flex-row flex-wrap items-center justify-start gap-6 md:mt-0">
 	<Avatar.Root class="h-24 w-24">
-		<Avatar.Image class="u-photo" src="/.well-known/avatar?github" alt="@dnnsmnstrr" />
+		<Avatar.Image
+			class="u-photo"
+			src="/.well-known/avatar?github"
+			alt="@dnnsmnstrr"
+			width="96"
+			height="96"
+			fetchpriority="high"
+			decoding="async"
+		/>
 		<Avatar.Fallback>{NAME_ABBREVIATION}</Avatar.Fallback>
 	</Avatar.Root>
 	<div class="flex flex-col gap-2">
@@ -43,7 +51,9 @@
 			{/key}
 		</Card.Description>
 		<Card.Footer class="hidden p-0 pt-2 md:block">
-			<Button href={links.cv  + (i18n.lang === 'de' ? '#de' : '')} size="sm" class="u-url">{i18n.t('profile.find_out_more')}</Button>
+			<Button href={links.cv + (i18n.lang === 'de' ? '#de' : '')} size="sm" class="u-url"
+				>{i18n.t('profile.find_out_more')}</Button
+			>
 		</Card.Footer>
 	</div>
 </Card.Header>

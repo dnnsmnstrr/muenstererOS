@@ -15,14 +15,19 @@
 	}>();
 
 	let currentPlaylist = $state<PlaylistItem | null>(null);
+	let hasFetched = false;
 
 	$effect(() => {
+		if (!expanded || hasFetched) return;
+		hasFetched = true;
+
 		fetch('/api/playlists?current=true')
 			.then((res) => (res.ok ? res.json() : null))
 			.then((data) => {
 				currentPlaylist = data ?? null;
 			})
 			.catch(() => {
+				hasFetched = false;
 				currentPlaylist = null;
 			});
 	});

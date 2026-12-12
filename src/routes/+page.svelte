@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { WEBSITE_NAME } from '$lib/config';
 	import DraggableWindow from '$lib/components/DraggableWindow.svelte';
-	import PlaylistScreensaver from '$lib/components/PlaylistScreensaver.svelte';
 	import { screensaverActive } from '$lib/stores/desktop';
 	import { screensaver } from '$lib/stores/app';
 	import { elementBoundingStore } from '@sveltelegos-blue/svelte-legos';
@@ -168,7 +167,9 @@
 
 <section class="h-full w-full" bind:this={element}>
 	{#if $screensaverActive && $screensaver === 'playlists'}
-		<PlaylistScreensaver />
+		{#await import('$lib/components/PlaylistScreensaver.svelte') then { default: PlaylistScreensaver }}
+			<PlaylistScreensaver />
+		{/await}
 	{/if}
 
 	<DraggableWindow {width} {height} class="flex flex-col items-center justify-center gap-4 p-4">
